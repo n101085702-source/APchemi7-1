@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AP 일반화학 오비탈 & 주기성 통합 시뮬레이션</title>
+    <style>
+        /* 기본 설정 (PC 기준) */
+        html { font-size: 16px; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212; color: #ffffff;
+            margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center;
+            font-size: 1.2rem;
+        }
+        h1 { color: #4af2ff; font-size: 2.2rem; text-align: center; margin: 10px 0 25px 0; word-break: keep-all; }
+        
+        .tabs {
+            display: flex; flex-wrap: wrap; width: 100%; max-width: 1300px;
+            background-color: #1e1e1e; border-radius: 8px; overflow: hidden;
+            margin-bottom: 20px; border: 1px solid #333;
+        }
+        .tab-btn {
+            flex: 1 1 22%; padding: 16px 4px; background-color: transparent;
+            color: #aaa; border: none; font-size: 1.3rem; font-weight: bold; border-right: 1px solid #333; border-bottom: 1px solid #333;
+            cursor: pointer; transition: 0.2s; text-align: center;
+        }
+        .tab-btn:hover { background-color: #2a2a2a; }
+        .tab-btn.active { background-color: #4af2ff; color: #000; border-bottom: none; }
+
+        .content-section {
+            width: 100%; max-width: 1300px; display: none;
+            background-color: #1e1e1e; border-radius: 8px; padding: 25px;
+            border: 1px solid #333;
+        }
+        .content-section.active { display: block; }
+
+        /* 💡 캔버스 스크롤 컨테이너 수정 */
+        .canvas-container {
+            width: 100%; 
+            overflow-x: auto; /* 좌우 스크롤 허용 */
+            -webkit-overflow-scrolling: touch; /* 모바일 부드러운 스크롤 */
+            background: radial-gradient(circle, #2a2a2a 0%, #0a0a0a 100%);
+            border: 2px solid #444; border-radius: 8px; margin-bottom: 25px;
+        }
+        canvas { 
+            width: 100%; 
+            min-width: 800px; /* 모바일에서 그래픽이 찌그러지지 않도록 최소 너비 보장 */
+            aspect-ratio: 16 / 9; 
+            display: block; 
+        }
+
+        .info-panel {
+            background-color: #2a2a2a; padding: 25px; border-radius: 6px;
+            border-left: 6px solid #4af2ff; font-size: 1.4rem; line-height: 1.8; color: #eee;
+            margin-bottom: 20px;
+        }
+        .info-panel p { margin: 10px 0; }
+        .info-panel ul { margin-top: 5px; margin-bottom: 15px; padding-left: 25px;}
+
+        .highlight-blue { color: #4af2ff; font-weight: bold; }
+        .highlight-yellow { color: #ffcc00; font-weight: bold; }
+        .highlight-red { color: #ff4747; font-weight: bold; }
+
+        .checkbox-group, .select-group {
+            display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 25px;
+            background: #222; padding: 20px; border-radius: 6px; align-items: center; justify-content: center;
+        }
+        .checkbox-label { display: flex; align-items: center; cursor: pointer; font-size: 1.4rem; font-weight: bold; }
+        .checkbox-label input { margin-right: 10px; accent-color: #4af2ff; transform: scale(1.6); }
+        
+        select {
+            background: #333; color: #fff; border: 1px solid #555; padding: 10px 20px;
+            border-radius: 4px; font-size: 1.4rem; outline: none; cursor: pointer; font-weight: bold;
+        }
+
+        .math-box {
+            background: #000; padding: 20px; border-radius: 6px; text-align: center;
+            font-family: 'Courier New', Courier, monospace; font-size: 1.5rem; color: #ffcc00;
+            border: 1px dashed #555; margin: 20px 0; line-height: 1.7; font-weight: bold;
+        }
+
+        .radio-group { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; width: 100%; }
+        .radio-group label {
+            flex: 1 1 30%; text-align: center; background: #333; padding: 15px 5px;
+            border-radius: 4px; cursor: pointer; font-size: 1.35rem; transition: 0.2s; font-weight: bold; color: #ccc;
+        }
+        .radio-group input[type="radio"] { display: none; }
+        .radio-group input[type="radio"]:checked + label { background: #4af2ff; color: #000; }
+        
+        .grid-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        
+        /* 📱 모바일 반응형 처리 (768px 이하) */
+        @media(max-width: 768px) { 
+            html { font-size: 12px; } /* 전체 글자 크기 축소 */
+            body { padding: 10px; }
+            h1 { font-size: 1.8rem; margin: 5px 0 15px 0; }
+            
+            /* 탭 버튼 세로 쌓임 및 크기 조절 */
+            .tab-btn { flex: 1 1 48%; font-size: 1.15rem; padding: 12px 2px; }
+            .content-section { padding: 15px; }
+            
+            /* 패널 및 박스 글자 크기 최적화 */
+            .info-panel { padding: 15px; font-size: 1.3rem; }
+            .math-box { font-size: 1.3rem; padding: 15px; }
+            
+            /* 컨트롤 박스들을 세로로 정렬하여 터치하기 쉽게 변경 */
+            .select-group, .checkbox-group, .radio-group { 
+                flex-direction: column; align-items: stretch; gap: 12px; padding: 15px; 
+            }
+            .select-group label { margin-left: 0 !important; margin-top: 5px; }
+            select { width: 100%; padding: 12px; font-size: 1.3rem; }
+            .radio-group label { width: 100%; margin-bottom: 5px; font-size: 1.3rem; }
+            
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>AP 일반화학 오비탈 & 주기성 통합 시뮬레이션</h1>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="setTab(0)">1. 미소부피 변환</button>
+        <button class="tab-btn" onclick="setTab(1)">2. 양자수와 오비탈</button>
+        <button class="tab-btn" onclick="setTab(2)">3. 오비탈 완벽 분석</button>
+        <button class="tab-btn" onclick="setTab(3)">4. 침투효과 비교</button>
+        <button class="tab-btn" onclick="setTab(4)">5. 전자배치 원리</button>
+        <button class="tab-btn" onclick="setTab(5)">6. Slater 규칙</button>
+        <button class="tab-btn" onclick="setTab(6)">7. 주기적 성질</button>
+        <button class="tab-btn" onclick="setTab(7)">8. 등전자 이온</button>
+    </div>
+
+    <div id="tab0" class="content-section active">
+        <div class="canvas-container"><canvas id="coordCanvas"></canvas></div>
+        <div class="info-panel" style="border-left-color: #4af2ff;">
+            <strong style="color:#fff; font-size:1.5rem;">직교좌표(x,y,z)에서 구면 극좌표(r,θ,φ)로의 미소 길이 변환</strong><br>
+            직교좌표계의 미소 부피 요소인 직육면체(dx, dy, dz)는 구면 좌표계에서 세 개의 서로 수직인 <span class="highlight-yellow">미소 호의 길이</span>로 변환됩니다.
+            <div class="math-box">
+                <span style="color:#aaa; font-size:1.2rem;">[미소 길이 변환]</span><br>
+                dx &rarr; dr (방사 방향 길이)<br>
+                dy &rarr; r dθ (극각 방향 호의 길이)<br>
+                dz &rarr; r sinθ dφ (방위각 방향 호의 길이)<br><br>
+                <span style="color:#aaa; font-size:1.2rem;">[미소 부피 dV 유도]</span><br>
+                dV = (dr) × (r dθ) × (r sinθ dφ) = <span class="highlight-red">r²sinθ dr dθ dφ</span>
+            </div>
+            여기에 특정 지점 확률 밀도 |R|²을 곱하고 각도(θ, φ)에 대해 4π 적분을 완료하면 <b>4πr²|R|² dr</b>이 됩니다.
+        </div>
+    </div>
+
+    <div id="tab1" class="content-section">
+        <div class="canvas-container"><canvas id="quantumCanvas"></canvas></div>
+        <div class="select-group">
+            <label style="font-weight:bold; color:#4af2ff;">주양자수 (n):</label>
+            <select id="selN">
+                <option value="1">n = 1 (K shell)</option>
+                <option value="2">n = 2 (L shell)</option>
+                <option value="3" selected>n = 3 (M shell)</option>
+                <option value="4">n = 4 (N shell)</option>
+            </select>
+            <label style="font-weight:bold; color:#ffcc00; margin-left: 20px;">방위 양자수 (l):</label>
+            <select id="selL"></select>
+            <label style="font-weight:bold; color:#ff4747; margin-left: 20px;">자기 양자수 (ml):</label>
+            <select id="selMl"></select>
+        </div>
+        <div class="info-panel" style="border-left-color: #4aff7a;">
+            <strong style="color:#fff; font-size:1.5rem;">[파동함수의 4가지 양자수 및 x, y, z 3D 배향]</strong>
+            <ul>
+                <li><span class="highlight-blue">주양자수 (n):</span> 1, 2, 3... 값을 가지며 껍질(shell)의 크기와 에너지를 결정합니다.</li>
+                <li><span class="highlight-yellow">방위 양자수 (l):</span> 0부터 n-1까지의 정수값을 가지며, 부껍질의 형태를 결정합니다 (0=s, 1=p, 2=d).</li>
+                <li><span class="highlight-red">자기 양자수 (m_l):</span> -l 부터 +l 까지의 값을 가지며, <b>오비탈의 3차원 공간적 방향(축 배향)</b>을 결정합니다.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="tab2" class="content-section">
+        <p style="color:#aaa; font-size:1rem; text-align:right; margin: -5px 0 5px 0;">* 화면이 작을 경우 그래프를 좌우로 스크롤하세요.</p>
+        <div class="canvas-container" style="cursor: crosshair;"><canvas id="graph1sCanvas"></canvas></div>
+        
+        <div class="select-group">
+            <label style="font-weight:bold; color:#4af2ff;">오비탈 선택:</label>
+            <select id="orbitalSelectSingle">
+                <option value="1,0">1s</option><option value="2,0">2s</option><option value="2,1">2p</option>
+                <option value="3,0">3s</option><option value="3,1">3p</option><option value="3,2">3d</option>
+            </select>
+        </div>
+
+        <div class="checkbox-group">
+            <label class="checkbox-label" style="color:#4af2ff;"><input type="checkbox" id="chkR" checked> R(r): 파동함수</label>
+            <label class="checkbox-label" style="color:#ffcc00;"><input type="checkbox" id="chkDensity" checked> |R|²: 특정 지점 밀도</label>
+            <label class="checkbox-label" style="color:#ff4747;"><input type="checkbox" id="chkRPDF" checked> 4πr²|R|²: 방사 확률 분포</label>
+        </div>
+        <div id="nodeInfoDisplay" class="math-box"></div>
+    </div>
+
+    <div id="tab3" class="content-section">
+        <p style="color:#aaa; font-size:1rem; text-align:right; margin: -5px 0 5px 0;">* 화면이 작을 경우 그래프를 좌우로 스크롤하세요.</p>
+        <div class="canvas-container" style="cursor: crosshair;"><canvas id="graphMultiCanvas"></canvas></div>
+        
+        <div class="select-group">
+            <label style="font-weight:bold; color:#ff4747;">비교 그룹 선택:</label>
+            <select id="compareSelect">
+                <option value="s_group">s 오비탈 비교 (1s, 2s, 3s)</option>
+                <option value="n2_group">n=2 껍질 비교 (2s vs 2p)</option>
+                <option value="n3_group">n=3 껍질 비교 (3s vs 3p vs 3d)</option>
+            </select>
+            <label class="checkbox-label" style="color:#4aff7a; margin-left: 20px; background:#333; padding:8px 15px; border-radius:4px; border:1px solid #666;">
+                <input type="checkbox" id="chkIndepScale" checked> 독립 스케일 (모양·마디 강조)
+            </label>
+        </div>
+
+        <div class="radio-group" style="justify-content: center;">
+            <input type="radio" id="multiProb" name="multiType" value="prob" checked><label for="multiProb">방사 확률 분포 (4πr²|R|²)</label>
+            <input type="radio" id="multiDensity" name="multiType" value="density"><label for="multiDensity">특정 지점 확률 밀도 (|R|²) - 정확한 척도</label>
+        </div>
+        <div class="info-panel" id="penetrationInfo" style="border-left-color:#ff4747;"></div>
+    </div>
+
+    <div id="tab4" class="content-section">
+        <p style="color:#aaa; font-size:1rem; text-align:right; margin: -5px 0 5px 0;">* 화면이 작을 경우 상자를 좌우로 스크롤하세요.</p>
+        <div class="canvas-container"><canvas id="configCanvas"></canvas></div>
+        <div class="info-panel" style="border-left-color: #ffcc00; text-align: center;">
+            <span style="color:#fff; font-size:1.6rem; font-weight:bold;">☝️ 위의 3d 오비탈 상자(Box)를 터치하여 전자를 배치해보세요!</span><br>
+            <span style="color:#aaa; font-size:1.3rem;">(클릭/터치할 때마다: 빈 방 &rarr; 홀전자 &rarr; 전자쌍 &rarr; 빈 방)</span>
+        </div>
+        <div class="grid-layout">
+            <div class="info-panel" style="border-left-color: #4af2ff; margin-bottom: 0;">
+                <strong style="color:#fff; font-size:1.6rem;">[오비탈이 채워지는 3가지 규칙]</strong>
+                <p><b>1. 쌓음 원리 (Aufbau Principle)</b><br>
+                전자는 항상 <span class="highlight-yellow">에너지가 가장 낮은 오비탈부터</span> 차례대로 채워집니다.</p>
+                <p><b>2. 파울리 배타 원리 (Pauli Exclusion)</b><br>
+                한 오비탈에는 <span class="highlight-red">스핀 방향이 반대인 전자 최대 2개</span>까지만 들어갈 수 있습니다.</p>
+                <p><b>3. 훈트의 규칙 (Hund's Rule)</b><br>
+                에너지 준위가 동일한 오비탈들에 전자가 채워질 때, <span class="highlight-blue">홀전자 수가 최대가 되도록 (스핀이 평행하도록)</span> 우선적으로 채워집니다.</p>
+            </div>
+            
+            <div class="info-panel" style="border-left-color: #ff4747; margin-bottom: 0;">
+                <strong style="color:#fff; font-size:1.6rem;">[에너지 안정화: 반발 vs 교환]</strong>
+                <p><b style="color:#ff4747;">쿨롱 반발 에너지 (Coulombic Repulsion, Πc)</b><br>
+                좁은 오비탈 한 개에 전자가 쌍(↑↓)을 이룰 때 발생하는 강한 전기적 반발력으로, 시스템의 에너지를 <b>+ (불안정화)</b>시킵니다.</p>
+                <p><b style="color:#4af2ff;">교환 에너지 (Exchange Energy, Πe)</b><br>
+                평행한 스핀(↑↑)을 가진 구별 불가능한 전자들이 서로 자리를 바꿀 수 있는 <b>경우의 수(쌍의 수)</b>에 비례하여 에너지를 강력하게 <b>- (안정화)</b>시킵니다.</p>
+                <p><b style="color:#ffcc00;">※ 전자가리움과 에너지 준위</b><br>
+                <b>$E \propto -\frac{Z_{eff}^2}{n^2}$</b> 공식에 따라, 핵으로 더 잘 침투하는 s오비탈이 유효 핵전하를 크게 느껴 에너지가 가장 낮아집니다. (s &lt; p &lt; d &lt; f)</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab5" class="content-section">
+        <p style="color:#aaa; font-size:1rem; text-align:right; margin: -5px 0 5px 0;">* 화면이 작을 경우 그래프를 좌우로 스크롤하세요.</p>
+        <div class="canvas-container"><canvas id="slaterCanvas"></canvas></div>
+        
+        <div class="select-group">
+            <label style="font-weight:bold; color:#4af2ff;">계산할 원소 선택:</label>
+            <select id="slaterElement">
+                <option value="N">질소 (N, Z=7)</option>
+                <option value="O">산소 (O, Z=8)</option>
+                <option value="Na">나트륨 (Na, Z=11)</option>
+                <option value="Cl">염소 (Cl, Z=17)</option>
+                <option value="K">칼륨 (K, Z=19)</option>
+                <option value="Fe" selected>철 (Fe, Z=26)</option>
+            </select>
+            <label style="font-weight:bold; color:#ffcc00; margin-left: 20px;">타겟 전자 그룹:</label>
+            <select id="slaterTarget"></select>
+        </div>
+
+        <div class="info-panel" style="border-left-color: #ffcc00;">
+            <strong style="color:#fff; font-size:1.5rem;">[Slater의 유효 핵전하 계산 규칙]</strong><br>
+            전자들을 (1s)(2s, 2p)(3s, 3p)(3d)(4s, 4p)(4d)... 와 같이 그룹화하여 각 전자가 타겟 전자를 가리는 정도(S)를 합산합니다.
+            <ul>
+                <li>타겟 전자가 <span class="highlight-blue">ns, np</span>일 때: 
+                    ① 같은 그룹의 다른 전자: <span class="highlight-yellow">0.35</span> (1s는 0.30)
+                    ② n-1 껍질의 전자: <span class="highlight-red">0.85</span>
+                    ③ n-2 이하 껍질의 전자: <span class="highlight-red">1.00</span>
+                </li>
+                <li>타겟 전자가 <span class="highlight-blue">nd, nf</span>일 때: 
+                    ① 같은 그룹의 다른 전자: <span class="highlight-yellow">0.35</span>
+                    ② 자신보다 좌측(하위)에 있는 모든 전자: <span class="highlight-red">1.00</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="tab6" class="content-section">
+        <p style="color:#aaa; font-size:1rem; text-align:right; margin: -5px 0 5px 0;">* 화면이 작을 경우 그래프를 좌우로 스크롤하세요.</p>
+        <div class="canvas-container"><canvas id="trendsCanvas"></canvas></div>
+        <div class="radio-group">
+            <input type="radio" id="optZeff" name="trendOpt" value="zeff" checked><label for="optZeff">유효 핵전하 (Z<sub>eff</sub>)</label>
+            <input type="radio" id="optRadius" name="trendOpt" value="radius"><label for="optRadius">원자 반지름</label>
+            <input type="radio" id="optIE" name="trendOpt" value="ie"><label for="optIE">이온화 에너지</label>
+        </div>
+        <div id="ieSubOptions" class="checkbox-group" style="display:none; justify-content:center; margin-bottom:15px; padding:10px;">
+            <label class="checkbox-label" style="color:#4af2ff;"><input type="checkbox" id="chkIE1" checked> 제1 (IE₁)</label>
+            <label class="checkbox-label" style="color:#ffcc00;"><input type="checkbox" id="chkIE2"> 제2 (IE₂)</label>
+            <label class="checkbox-label" style="color:#ff4747;"><input type="checkbox" id="chkIE3"> 제3 (IE₃)</label>
+        </div>
+        <div class="info-panel" id="trendInfo" style="border-left-color:#4dadff;"></div>
+    </div>
+
+    <div id="tab7" class="content-section">
+        <p style="color:#aaa; font-size:1rem; text-align:right; margin: -5px 0 5px 0;">* 화면이 작을 경우 그래프를 좌우로 스크롤하세요.</p>
+        <div class="canvas-container"><canvas id="ionCanvas"></canvas></div>
+        <div class="info-panel" style="border-left-color:#ffcc00;">
+            <strong style="color:#fff; font-size:1.5rem;">원자 반지름 vs 등전자 이온 반지름 (10 전자계)</strong><br>
+            • <span class="highlight-blue">파란색 점선:</span> 중성 원자 상태의 반지름입니다.<br>
+            • <span class="highlight-red">빨간색 실선:</span> 10개의 전자를 가진 O<sup>2-</sup>, F<sup>-</sup>, Ne, Na<sup>+</sup>, Mg<sup>2+</sup> 이온입니다.<br>
+            전자의 수는 동일하지만, 핵전하(Z)가 커질수록 <span class="highlight-yellow">유효 핵전하(Z<sub>eff</sub>)가 강력하게 작용하여</span> 이온의 크기가 급격하게 쪼그라드는 원리를 확인하세요.
+        </div>
+    </div>
+
+    <script>
+        let currentTab = 0; let time = 0;
+        const canvases = [
+            document.getElementById('coordCanvas'), 
+            document.getElementById('quantumCanvas'), 
+            document.getElementById('graph1sCanvas'),
+            document.getElementById('graphMultiCanvas'), 
+            document.getElementById('configCanvas'),
+            document.getElementById('slaterCanvas'),
+            document.getElementById('trendsCanvas'),
+            document.getElementById('ionCanvas')
+        ];
+        const ctxs = canvases.map(c => c ? c.getContext('2d') : null);
+
+        // --- 양자수 UI ---
+        const selN = document.getElementById('selN');
+        const selL = document.getElementById('selL');
+        const selMl = document.getElementById('selMl');
+
+        function updateQuantumSelectors() {
+            let n = parseInt(selN.value); let currentL = parseInt(selL.value) || 0;
+            selL.innerHTML = '';
+            for(let i=0; i<n; i++) {
+                let name = i===0 ? 's' : (i===1 ? 'p' : (i===2 ? 'd' : 'f'));
+                selL.options.add(new Option(`l = ${i} (${name})`, i));
+            }
+            if(currentL < n) selL.value = currentL; else selL.value = 0;
+
+            let l = parseInt(selL.value); let currentMl = parseInt(selMl.value) || 0;
+            selMl.innerHTML = '';
+            for(let m=-l; m<=l; m++) selMl.options.add(new Option(`ml = ${m > 0 ? '+'+m : m}`, m));
+            if(currentMl >= -l && currentMl <= l) selMl.value = currentMl; else selMl.value = 0;
+        }
+        selN.addEventListener('change', updateQuantumSelectors);
+        selL.addEventListener('change', updateQuantumSelectors);
+        updateQuantumSelectors(); 
+
+        // --- Slater 규칙 UI ---
+        const slaterElements = {
+            'N':  {Z: 7, groups: [{name:'1s', n:1, t:'s', e:2}, {name:'2s, 2p', n:2, t:'p', e:5}]},
+            'O':  {Z: 8, groups: [{name:'1s', n:1, t:'s', e:2}, {name:'2s, 2p', n:2, t:'p', e:6}]},
+            'Na': {Z: 11, groups: [{name:'1s', n:1, t:'s', e:2}, {name:'2s, 2p', n:2, t:'p', e:8}, {name:'3s, 3p', n:3, t:'p', e:1}]},
+            'Cl': {Z: 17, groups: [{name:'1s', n:1, t:'s', e:2}, {name:'2s, 2p', n:2, t:'p', e:8}, {name:'3s, 3p', n:3, t:'p', e:7}]},
+            'K':  {Z: 19, groups: [{name:'1s', n:1, t:'s', e:2}, {name:'2s, 2p', n:2, t:'p', e:8}, {name:'3s, 3p', n:3, t:'p', e:8}, {name:'4s, 4p', n:4, t:'s', e:1}]},
+            'Fe': {Z: 26, groups: [{name:'1s', n:1, t:'s', e:2}, {name:'2s, 2p', n:2, t:'p', e:8}, {name:'3s, 3p', n:3, t:'p', e:8}, {name:'3d', n:3, t:'d', e:6}, {name:'4s, 4p', n:4, t:'s', e:2}]}
+        };
+        const slaterElSel = document.getElementById('slaterElement');
+        const slaterTarSel = document.getElementById('slaterTarget');
+        
+        function updateSlaterTarget() {
+            let el = slaterElements[slaterElSel.value];
+            slaterTarSel.innerHTML = '';
+            el.groups.forEach((g, idx) => slaterTarSel.options.add(new Option(`타겟: ${g.name} 그룹`, idx)));
+            slaterTarSel.value = el.groups.length - 1; 
+        }
+        slaterElSel.addEventListener('change', updateSlaterTarget);
+        updateSlaterTarget();
+
+        // --- 기타 컨트롤 ---
+        const orbitalSelectSingle = document.getElementById('orbitalSelectSingle');
+        const compareSelect = document.getElementById('compareSelect');
+        const trendRadios = document.getElementsByName('trendOpt');
+        const multiRadios = document.getElementsByName('multiType');
+        const chkIndepScale = document.getElementById('chkIndepScale');
+        const chkIE1 = document.getElementById('chkIE1');
+        const chkIE2 = document.getElementById('chkIE2');
+        const chkIE3 = document.getElementById('chkIE3');
+
+        // 전자배치 상태 변수 (0:빈방, 1:업, 2:업다운)
+        let configOrbitals = [0, 0, 0, 0, 0]; 
+        let configBoxes = [];
+
+        let mousePos = { x: -1, y: -1, active: false };
+        let mousePosMulti = { x: -1, y: -1, active: false };
+
+        // --- 마우스 & 터치 이벤트 추가 (모바일 대응) ---
+        canvases[2].addEventListener('mousemove', function(evt) {
+            var rect = canvases[2].getBoundingClientRect();
+            mousePos.x = (evt.clientX - rect.left) * window.devicePixelRatio;
+            mousePos.y = (evt.clientY - rect.top) * window.devicePixelRatio;
+            mousePos.active = true;
+        });
+        canvases[2].addEventListener('mouseleave', function() { mousePos.active = false; });
+        canvases[2].addEventListener('touchmove', function(evt) {
+            var rect = canvases[2].getBoundingClientRect();
+            mousePos.x = (evt.touches[0].clientX - rect.left) * window.devicePixelRatio;
+            mousePos.y = (evt.touches[0].clientY - rect.top) * window.devicePixelRatio;
+            mousePos.active = true;
+        }, {passive: true});
+        canvases[2].addEventListener('touchend', function() { mousePos.active = false; });
+
+        canvases[3].addEventListener('mousemove', function(evt) {
+            var rect = canvases[3].getBoundingClientRect();
+            mousePosMulti.x = (evt.clientX - rect.left) * window.devicePixelRatio;
+            mousePosMulti.y = (evt.clientY - rect.top) * window.devicePixelRatio;
+            mousePosMulti.active = true;
+        });
+        canvases[3].addEventListener('mouseleave', function() { mousePosMulti.active = false; });
+        canvases[3].addEventListener('touchmove', function(evt) {
+            var rect = canvases[3].getBoundingClientRect();
+            mousePosMulti.x = (evt.touches[0].clientX - rect.left) * window.devicePixelRatio;
+            mousePosMulti.y = (evt.touches[0].clientY - rect.top) * window.devicePixelRatio;
+            mousePosMulti.active = true;
+        }, {passive: true});
+        canvases[3].addEventListener('touchend', function() { mousePosMulti.active = false; });
+
+        // 탭 5 전자배치 클릭/터치 이벤트
+        canvases[4].addEventListener('click', function(evt) {
+            if(currentTab !== 4) return;
+            var rect = canvases[4].getBoundingClientRect();
+            let mx = (evt.clientX - rect.left) * window.devicePixelRatio;
+            let my = (evt.clientY - rect.top) * window.devicePixelRatio;
+            
+            for(let i=0; i<configBoxes.length; i++) {
+                let b = configBoxes[i];
+                if(mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+                    configOrbitals[i] = (configOrbitals[i] + 1) % 3;
+                    break;
+                }
+            }
+        });
+
+        compareSelect.addEventListener('change', () => { window.dotCache = {}; });
+
+        // 💡 캔버스 리사이즈 로직 (컨테이너가 아닌 캔버스 자체 너비 기준)
+        function resizeCanvas(idx) {
+            const canvas = canvases[idx];
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect(); // 스크롤 너비를 반영한 실제 캔버스 크기
+            if (rect.width === 0) return; 
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctxs[idx].setTransform(1, 0, 0, 1, 0, 0); 
+            ctxs[idx].scale(window.devicePixelRatio, window.devicePixelRatio);
+            window.dotCache = {}; 
+        }
+
+        window.addEventListener('resize', () => { 
+            for(let i=0; i<canvases.length; i++) resizeCanvas(i); 
+        });
+
+        function setTab(idx) {
+            currentTab = idx;
+            document.querySelectorAll('.tab-btn').forEach((btn, i) => btn.classList.toggle('active', i === idx));
+            document.querySelectorAll('.content-section').forEach((sec, i) => {
+                if(i === idx) { sec.classList.add('active'); resizeCanvas(idx); } 
+                else { sec.classList.remove('active'); }
+            });
+        }
+
+        function getR(n, l, r) {
+            if (n === 1 && l === 0) return 2 * Math.exp(-r); 
+            if (n === 2 && l === 0) return (1 / Math.sqrt(2)) * (1 - r/2) * Math.exp(-r/2); 
+            if (n === 2 && l === 1) return (1 / Math.sqrt(24)) * r * Math.exp(-r/2); 
+            if (n === 3 && l === 0) return (2 / (81 * Math.sqrt(3))) * (27 - 18*r + 2*r*r) * Math.exp(-r/3); 
+            if (n === 3 && l === 1) return (4 / (81 * Math.sqrt(6))) * r * (6 - r) * Math.exp(-r/3); 
+            if (n === 3 && l === 2) return (4 / (81 * Math.sqrt(30))) * r * r * Math.exp(-r/3); 
+            return 0;
+        }
+
+        function drawAxes(ctx, w, h, xMax, yLabel = "", xLabel = "핵으로부터의 거리, r", limitX = null) {
+            let drawLimit = limitX || w;
+            ctx.beginPath();
+            ctx.moveTo(75, 40); ctx.lineTo(75, h - 45); ctx.lineTo(drawLimit - 20, h - 45);
+            ctx.strokeStyle = '#666'; ctx.lineWidth = 2; ctx.stroke();
+            
+            ctx.fillStyle = '#aaa'; ctx.font = '18px Arial';
+            ctx.fillText("0", 50, h - 25);
+            if(xMax) ctx.fillText(`${xMax}`, drawLimit - 40, h - 25); 
+            
+            ctx.textAlign = 'center'; ctx.font = '20px Arial';
+            ctx.fillText(xLabel, (drawLimit + 75) / 2, h - 10);
+            ctx.textAlign = 'left';
+            
+            if(yLabel) { ctx.font = '20px Arial'; ctx.fillText(yLabel, 10, 25); }
+        }
+
+        // --- 탭 1 (인덱스 0) ---
+        function drawCoord3D(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            const cx = w / 2; const cy = h / 2 + 15;
+            let phi = time * 0.4; let theta = Math.PI / 4 + Math.sin(time*0.5)*Math.PI/12; 
+            let rBase = Math.min(w, h) * 0.35;
+
+            function project(x, y, z) {
+                let angleX = -Math.PI / 10; let angleY = Math.PI / 6;
+                let x1 = x * Math.cos(angleY) - z * Math.sin(angleY);
+                let z1 = x * Math.sin(angleY) + z * Math.cos(angleY);
+                let y2 = y * Math.cos(angleX) - z1 * Math.sin(angleX);
+                return { x: cx + x1, y: cy - y2 };
+            }
+
+            const axisLen = rBase * 1.6; let origin = project(0, 0, 0);
+            ctx.lineWidth = 1; ctx.strokeStyle = '#555';
+            [[axisLen, 0, 0, "X"], [0, axisLen, 0, "Y"], [0, 0, axisLen, "Z"]].forEach(a => {
+                let axis = project(a[0], a[1], a[2]);
+                ctx.beginPath(); ctx.moveTo(origin.x, origin.y); ctx.lineTo(axis.x, axis.y); ctx.stroke();
+                ctx.fillStyle = '#888'; ctx.font = 'bold 22px Arial';
+                ctx.fillText(a[3], axis.x + (a[3]==="X"?10:-20), axis.y + (a[3]==="X"?10:-10));
+            });
+
+            const dR = rBase * 0.15; const dTheta = Math.PI / 15; const dPhi = Math.PI / 12; 
+            const r1 = rBase, r2 = rBase + dR; const t1 = theta, t2 = theta + dTheta; const p1 = phi, p2 = phi + dPhi;
+
+            let v = [];
+            [r1, r2].forEach(rv => { [t1, t2].forEach(tv => { [p1, p2].forEach(pv => {
+                v.push(project(rv * Math.sin(tv) * Math.cos(pv), rv * Math.sin(tv) * Math.sin(pv), rv * Math.cos(tv)));
+            });});});
+
+            function dq(v0, v1, v2, v3, color) {
+                ctx.beginPath(); ctx.moveTo(v0.x, v0.y); ctx.lineTo(v1.x, v1.y); ctx.lineTo(v2.x, v2.y); ctx.lineTo(v3.x, v3.y); ctx.closePath();
+                ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.stroke();
+            }
+
+            dq(v[0], v[1], v[3], v[2], 'rgba(74, 242, 255, 0.3)'); dq(v[4], v[5], v[7], v[6], 'rgba(74, 242, 255, 0.6)'); 
+            dq(v[0], v[1], v[5], v[4], 'rgba(255, 204, 0, 0.4)'); dq(v[2], v[3], v[7], v[6], 'rgba(255, 204, 0, 0.4)'); 
+            dq(v[0], v[2], v[6], v[4], 'rgba(255, 71, 71, 0.3)'); dq(v[1], v[3], v[7], v[5], 'rgba(255, 71, 71, 0.6)'); 
+
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 20px Arial';
+            ctx.fillText("dr", (v[1].x + v[5].x)/2 + 10, (v[1].y + v[5].y)/2);
+            ctx.fillText("r dθ", (v[0].x + v[2].x)/2 - 50, (v[0].y + v[2].y)/2 - 10);
+            ctx.fillText("r sinθ dφ", (v[0].x + v[1].x)/2 - 20, (v[0].y + v[1].y)/2 + 30);
+            ctx.beginPath(); ctx.arc(origin.x, origin.y, 5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+        }
+
+        // --- 탭 2 (인덱스 1) ---
+        function drawQuantumShapes(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            let n = parseInt(selN.value) || 1; let l = parseInt(selL.value) || 0; let ml = parseInt(selMl.value) || 0;
+            const cx = w / 2; const cy = h / 2 + 30;
+            
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
+            let axisLen = Math.min(w, h) * 0.35;
+            
+            let angZ = -Math.PI/2;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - axisLen); ctx.stroke();
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial'; ctx.fillText("z", cx - 5, cy - axisLen - 10);
+            
+            let angY = Math.PI/6;
+            let yx = Math.cos(angY)*axisLen; let yy = Math.sin(angY)*axisLen;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + yx, cy + yy); ctx.stroke();
+            ctx.fillText("y", cx + yx + 10, cy + yy + 5);
+            
+            let angX = Math.PI - Math.PI/6;
+            let xx = Math.cos(angX)*axisLen; let xy = Math.sin(angX)*axisLen;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + xx, cy + xy); ctx.stroke();
+            ctx.fillText("x", cx + xx - 20, cy + xy + 10);
+
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center';
+            let orbName = l===0 ? 's' : (l===1 ? 'p' : (l===2 ? 'd' : 'f'));
+            let subName = "";
+            if(l===1) subName = ml===0 ? "z" : (ml===1 ? "x" : "y");
+            if(l===2) subName = ml===0 ? "z²" : (ml===2 ? "x²-y²" : (ml===-2 ? "xy" : (ml===1 ? "yz" : "xz")));
+            ctx.fillText(`[ ${n}${orbName}${subName ? '_{'+subName+'}' : ''} 오비탈의 3차원 축 배향 모식도 ]`, cx, 50);
+            ctx.fillStyle = '#aaa'; ctx.font = '20px Arial';
+            ctx.fillText(`방사상 마디 (n-l-1): ${n-l-1} 개   |   각 마디 (l): ${l} 개`, cx, 85);
+
+            let cPos = ['rgba(74,242,255,0.9)', 'rgba(74,242,255,0)'];
+            let cNeg = ['rgba(255,71,71,0.9)', 'rgba(255,71,71,0)'];
+
+            function drawLobe(angle, length, width, colors) {
+                ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
+                ctx.beginPath(); ctx.ellipse(length/2, 0, length/2, width/2, 0, 0, Math.PI*2);
+                let grd = ctx.createRadialGradient(length/2, 0, 0, length/2, 0, length/2);
+                grd.addColorStop(0, colors[0]); grd.addColorStop(1, colors[1]);
+                ctx.fillStyle = grd; ctx.fill();
+                ctx.strokeStyle = colors[0].replace('0.9','0.5'); ctx.lineWidth = 1; ctx.stroke();
+                ctx.restore();
+            }
+
+            let sizeBase = 40 + n * 30;
+
+            if (l === 0) { 
+                for(let i=0; i<n; i++) {
+                    let r = sizeBase - i*(sizeBase/n)*0.8;
+                    if(r > 0) {
+                        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+                        let gradient = ctx.createRadialGradient(cx, cy, r*0.2, cx, cy, r);
+                        if(i%2===0) { gradient.addColorStop(0, cPos[0]); gradient.addColorStop(1, cPos[1]); }
+                        else { gradient.addColorStop(0, cNeg[0]); gradient.addColorStop(1, cNeg[1]); }
+                        ctx.fillStyle = gradient; ctx.fill();
+                    }
+                }
+            } 
+            else if (l === 1) { 
+                let len = sizeBase * 1.5; let wid = sizeBase * 0.7;
+                if (ml === 0) { drawLobe(angZ, len, wid, cPos); drawLobe(angZ+Math.PI, len, wid, cNeg); } 
+                else if (ml === 1) { drawLobe(angX, len, wid, cPos); drawLobe(angX+Math.PI, len, wid, cNeg); } 
+                else if (ml === -1) { drawLobe(angY, len, wid, cPos); drawLobe(angY+Math.PI, len, wid, cNeg); }
+            } 
+            else if (l === 2) { 
+                let len = sizeBase * 1.4; let wid = sizeBase * 0.6;
+                if (ml === 0) { 
+                    drawLobe(angZ, len, wid, cPos); drawLobe(angZ+Math.PI, len, wid, cPos);
+                    ctx.beginPath(); ctx.ellipse(cx, cy, len*0.4, wid*0.3, 0, 0, Math.PI*2);
+                    let rGrd = ctx.createRadialGradient(cx, cy, wid*0.1, cx, cy, len*0.4);
+                    rGrd.addColorStop(0, cNeg[0]); rGrd.addColorStop(1, cNeg[1]);
+                    ctx.fillStyle = rGrd; ctx.fill(); ctx.strokeStyle = cNeg[0].replace('0.9','0.5'); ctx.stroke();
+                } else if (ml === 2) { 
+                    drawLobe(angX, len, wid, cPos); drawLobe(angX+Math.PI, len, wid, cPos);
+                    drawLobe(angY, len, wid, cNeg); drawLobe(angY+Math.PI, len, wid, cNeg);
+                } else if (ml === -2) { 
+                    drawLobe(0, len, wid, cPos); drawLobe(Math.PI, len, wid, cPos);
+                    drawLobe(Math.PI/2, len, wid, cNeg); drawLobe(Math.PI*1.5, len, wid, cNeg);
+                } else if (ml === 1) { 
+                    drawLobe(-Math.PI/6, len, wid, cPos); drawLobe(-Math.PI/6+Math.PI, len, wid, cPos);
+                    drawLobe(Math.PI/3, len, wid, cNeg); drawLobe(Math.PI/3+Math.PI, len, wid, cNeg); 
+                } else if (ml === -1) { 
+                    drawLobe(Math.PI/6, len, wid, cPos); drawLobe(Math.PI/6+Math.PI, len, wid, cPos);
+                    drawLobe(Math.PI*2/3, len, wid, cNeg); drawLobe(Math.PI*2/3+Math.PI, len, wid, cNeg); 
+                }
+            }
+            ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+            ctx.textAlign = 'left';
+        }
+
+        // --- 탭 3 (인덱스 2) ---
+        function draw1sGraph(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            const graphLimitX = w * 0.55;
+            let [n, l] = orbitalSelectSingle.value.split(',').map(Number);
+            let rMax = n === 1 ? 6 : (n === 2 ? 16 : 28); 
+            drawAxes(ctx, w, h, rMax, "", "핵으로부터의 거리, r (a₀)", graphLimitX);
+
+            let totalNodes = n - 1; let angularNodes = l; let radialNodes = totalNodes - angularNodes;
+            document.getElementById('nodeInfoDisplay').innerHTML = 
+                `<span style="color:#fff">총 마디 수: <span style="color:#4af2ff">${totalNodes}개</span></span> &nbsp; | &nbsp; ` +
+                `<span style="color:#fff">방사상 마디: <span style="color:#ffcc00">${radialNodes}개</span></span> &nbsp; | &nbsp; ` +
+                `<span style="color:#fff">각 마디: <span style="color:#ff4747">${angularNodes}개</span></span>`;
+
+            const scaleX = (graphLimitX - 95) / rMax;
+            let minR = 0, maxR = 0, maxProb = 0, maxRPDF = 0;
+            let dataPoints = [];
+            for(let r = 0; r <= rMax; r += 0.05) {
+                let rVal = getR(n, l, r); let probVal = rVal * rVal; let rpdfVal = 4 * Math.PI * r * r * probVal;
+                if (rVal < minR) minR = rVal; if (rVal > maxR) maxR = rVal;
+                maxProb = Math.max(maxProb, probVal); maxRPDF = Math.max(maxRPDF, rpdfVal);
+                dataPoints.push({r, rVal, probVal, rpdfVal});
+            }
+            if (maxR === 0) maxR = 1; if (maxProb === 0) maxProb = 1; if (maxRPDF === 0) maxRPDF = 1;
+            
+            const drawTop = 50; const drawBottom = h - 45; const drawHeight = drawBottom - drawTop;
+            let zeroY = minR < 0 ? drawBottom - drawHeight * 0.25 : drawBottom;
+            let maxAbsR = Math.max(Math.abs(minR), Math.abs(maxR)); if (maxAbsR === 0) maxAbsR = 1;
+            const y_R = (val) => zeroY - (val / maxAbsR) * (drawHeight * 0.7); 
+            const sY_Prob = drawHeight / maxProb; const sY_RPDF = drawHeight / maxRPDF;
+
+            if (document.getElementById('chkR').checked && minR < 0) {
+                ctx.beginPath(); ctx.moveTo(75, zeroY); ctx.lineTo(graphLimitX - 20, zeroY);
+                ctx.strokeStyle = 'rgba(74, 242, 255, 0.4)'; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = '#4af2ff'; ctx.font = '18px Arial'; ctx.fillText("0", 55, zeroY + 6);
+            }
+            if (document.getElementById('chkR').checked) {
+                ctx.beginPath(); ctx.strokeStyle = '#4af2ff'; ctx.lineWidth = 4;
+                dataPoints.forEach((pt, i) => { let x = 75 + pt.r * scaleX; let y = y_R(pt.rVal); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }); ctx.stroke();
+            }
+            if (document.getElementById('chkDensity').checked) {
+                ctx.beginPath(); ctx.strokeStyle = '#ffcc00'; ctx.lineWidth = 4; ctx.setLineDash([8, 8]);
+                dataPoints.forEach((pt, i) => { let x = 75 + pt.r * scaleX; let y = drawBottom - pt.probVal * sY_Prob; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }); ctx.stroke(); ctx.setLineDash([]);
+            }
+            if (document.getElementById('chkRPDF').checked) {
+                ctx.beginPath(); ctx.strokeStyle = '#ff4747'; ctx.lineWidth = 5;
+                dataPoints.forEach((pt, i) => { let x = 75 + pt.r * scaleX; let y = drawBottom - pt.rpdfVal * sY_RPDF; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }); ctx.stroke();
+            }
+
+            ctx.beginPath(); ctx.moveTo(w * 0.58, 30); ctx.lineTo(w * 0.58, h - 30); ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.stroke();
+            let simCx = w * 0.79; let simCy = h * 0.35;
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center'; ctx.fillText("[구면 껍질 확률 점(Dot) 모델]", simCx, 40); ctx.textAlign = 'left';
+
+            if (mousePos.active && mousePos.x >= 75 && mousePos.x <= graphLimitX - 20) {
+                let r_hover = (mousePos.x - 75) / scaleX;
+                ctx.beginPath(); ctx.moveTo(mousePos.x, drawTop); ctx.lineTo(mousePos.x, drawBottom);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+
+                let val_R = getR(n, l, r_hover); let val_prob = val_R * val_R;
+                let maxSimR = h * 0.25; let drawR = Math.max((r_hover / rMax) * maxSimR, 6);
+                let P_density = Math.max(0, val_prob * 500); let N_area = r_hover * r_hover * 15; let Total_Prob = P_density * N_area;
+
+                ctx.beginPath(); ctx.arc(simCx, simCy, drawR, 0, Math.PI*2); ctx.strokeStyle = 'rgba(74, 242, 255, 0.4)'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(simCx, simCy); ctx.lineTo(simCx + maxSimR + 10, simCy);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+                ctx.beginPath(); ctx.arc(simCx, simCy, 6, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+                
+                let markerX = simCx + drawR;
+                ctx.beginPath(); ctx.arc(markerX, simCy, 6, 0, Math.PI*2); ctx.fillStyle = '#ffcc00'; ctx.fill();
+                ctx.fillStyle = '#ffcc00'; ctx.font = 'bold 16px Arial'; ctx.fillText(`밀도 |R|² = ${val_prob.toExponential(2)}`, markerX - 30, simCy - 15);
+
+                let numDots = Math.min(Math.floor(N_area), 120); 
+                if (r_hover > 0.1) {
+                    ctx.fillStyle = '#ffcc00';
+                    for(let i=0; i<numDots; i++) {
+                        let angle = (i / numDots) * Math.PI * 2; let dx = simCx + Math.cos(angle) * drawR; let dy = simCy + Math.sin(angle) * drawR;
+                        ctx.beginPath(); ctx.arc(dx, dy, 4, 0, Math.PI*2); ctx.fill();
+                    }
+                }
+                let textY = simCy + maxSimR + 40; let textX = simCx - 170;
+                ctx.fillStyle = '#fff'; ctx.font = '20px Arial'; ctx.fillText(`▶ 측정 거리 (r) : ${r_hover.toFixed(2)} a₀`, textX, textY);
+                ctx.fillStyle = '#ffcc00'; ctx.fillText(`① 1개 지점 밀도 : ${P_density.toFixed(2)}`, textX, textY + 35);
+                ctx.fillStyle = '#aaa'; ctx.fillText(`② 둘레(부피) 점 개수 : ${N_area.toFixed(1)} 개`, textX, textY + 65);
+                ctx.fillStyle = '#ff4747'; ctx.font = 'bold 22px Arial'; ctx.fillText(`총 발견 확률 (① × ②) : ${Total_Prob.toFixed(1)}`, textX, textY + 100);
+            } else {
+                ctx.fillStyle = '#888'; ctx.font = '20px Arial'; ctx.textAlign = 'center';
+                ctx.fillText("좌측 그래프를 터치하거나 마우스를 올려", simCx, simCy - 15); ctx.fillText("밀도 변화를 확인하세요.", simCx, simCy + 15); ctx.textAlign = 'left';
+            }
+        }
+
+        // --- 탭 4 (인덱스 3) ---
+        function drawMultiGraph(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            let mode = compareSelect.value;
+            let displayType = Array.from(multiRadios).find(r => r.checked).value;
+            let isIndepScale = chkIndepScale.checked;
+
+            let rMaxMulti = mode === 'n2_group' ? 16 : 28;
+            const graphLimitX = w * 0.55;
+            let yLabel = displayType === 'prob' ? "방사 확률 (4πr²|R|²)" : "특정 지점 밀도 (|R|²)";
+            drawAxes(ctx, w, h, rMaxMulti, yLabel, "핵으로부터의 거리, r (a₀)", graphLimitX);
+            const scaleX = (graphLimitX - 95) / rMaxMulti;
+
+            let od = [];
+            if(mode === 's_group') {
+                od = [{n:1, l:0, c:'#4af2ff', name:'1s'}, {n:2, l:0, c:'#ffcc00', name:'2s'}, {n:3, l:0, c:'#ff4747', name:'3s'}];
+                document.getElementById('penetrationInfo').innerHTML = "<b>[독립 스케일 적용 시 가시성 극대화]</b><br>• 상단의 '독립 스케일'을 켜면 <b>2s, 3s 오비탈 내부의 작은 마디와 침투 피크</b>를 선명하게 관찰할 수 있습니다.<br>• '독립 스케일'을 끄면 절대 확률 척도로 비교되어 1s의 압도적 확률과 3s의 넓은 퍼짐성을 직관적으로 알 수 있습니다.";
+            } else if(mode === 'n2_group') {
+                od = [{n:2, l:0, c:'#ffcc00', name:'2s'}, {n:2, l:1, c:'#4aff7a', name:'2p'}];
+                document.getElementById('penetrationInfo').innerHTML = "<b>[침투 효과의 본질 - 정확한 밀도 척도 확인]</b><br>• 라디오 버튼을 <span class='highlight-yellow'>'특정 지점 확률 밀도'</span>로 변경해보세요!<br>방사 확률 분포로는 내부 피크가 작아 보이지만, 실제 핵 근처의 <b>밀도(|R|²)</b>를 보면 2s 오비탈이 압도적임을 알 수 있습니다. 이것이 침투 효과의 진짜 이유입니다.";
+            } else {
+                od = [{n:3, l:0, c:'#ff4747', name:'3s'}, {n:3, l:1, c:'#ff8c4a', name:'3p'}, {n:3, l:2, c:'#c94aff', name:'3d'}];
+                document.getElementById('penetrationInfo').innerHTML = "<b>[침투 효과 및 점(Dot) 밀도 비교]</b><br>• 침투 정도: 3s > 3p > 3d &rarr; 에너지 준위: 3s < 3p < 3d<br>• 특정 지점 밀도로 변경하면 핵 근처에서 3s가 가장 빽빽하게 전자가 박혀 있는 것을 확인할 수 있습니다.";
+            }
+
+            let globalMax = 0; let localMaxes = [];
+            od.forEach(o => {
+                let lMax = 0;
+                for(let r = 0; r <= rMaxMulti; r += 0.05) {
+                    let rVal = getR(o.n, o.l, r); let val = displayType === 'prob' ? 4 * Math.PI * r * r * rVal * rVal : rVal * rVal;
+                    if(val > lMax) lMax = val;
+                }
+                localMaxes.push(lMax === 0 ? 1 : lMax);
+                if(lMax > globalMax) globalMax = lMax;
+            });
+            if(globalMax === 0) globalMax = 1;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'; ctx.fillRect(75, 40, 2.0 * scaleX, h - 85);
+            ctx.fillStyle = '#aaa'; ctx.font = '16px Arial'; ctx.fillText("← 강한 핵 인력 (침투 영역)", 85, 60);
+
+            od.forEach((o, idx) => {
+                let maxValForScale = isIndepScale ? localMaxes[idx] : globalMax;
+                let scaleY = (h - 90) / maxValForScale;
+                ctx.beginPath(); ctx.strokeStyle = o.c; ctx.lineWidth = 4; 
+                for(let r = 0; r <= rMaxMulti; r += 0.05) {
+                    let rVal = getR(o.n, o.l, r); let val = displayType === 'prob' ? 4 * Math.PI * r * r * rVal * rVal : rVal * rVal;
+                    let y = (h - 45) - val * scaleY;
+                    r === 0 ? ctx.moveTo(75 + r * scaleX, y) : ctx.lineTo(75 + r * scaleX, y);
+                } ctx.stroke();
+                ctx.fillStyle = o.c; ctx.font = 'bold 20px Arial'; ctx.fillText(`■ ${o.name}`, graphLimitX - 80, 60 + idx*30);
+            });
+
+            ctx.beginPath(); ctx.moveTo(w * 0.58, 30); ctx.lineTo(w * 0.58, h - 30); ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.stroke();
+            let rightSideX = w * 0.62; let lineLen = w - rightSideX - 30; let simScaleX = lineLen / rMaxMulti;
+            
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center'; ctx.fillText("[1D 단면 확률 밀도 점 분포]", w * 0.79, 40); ctx.textAlign = 'left';
+
+            let cacheKey = mode + '_' + Math.round(w);
+            if (!window.dotCache) window.dotCache = {};
+            if (!window.dotCache[cacheKey]) {
+                window.dotCache[cacheKey] = [];
+                od.forEach(o => {
+                    let dots = [];
+                    for (let r = 0; r <= rMaxMulti; r += 0.05) {
+                        let density = Math.pow(getR(o.n, o.l, r), 2);
+                        let probability = density * 250; 
+                        let count = Math.min(Math.floor(probability), 100);
+                        if (Math.random() < (probability - count)) count++;
+                        for (let i = 0; i < count; i++) dots.push({r: r, y: (Math.random() - 0.5) * 20});
+                    }
+                    window.dotCache[cacheKey].push(dots);
+                });
+            }
+
+            od.forEach((o, idx) => {
+                let yCenter = 120 + idx * Math.min(130, (h - 150) / od.length);
+                ctx.fillStyle = o.c; ctx.font = 'bold 22px Arial'; ctx.fillText(o.name, rightSideX, yCenter - 30);
+                ctx.beginPath(); ctx.moveTo(rightSideX, yCenter); ctx.lineTo(rightSideX + lineLen, yCenter); ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.beginPath(); ctx.arc(rightSideX, yCenter, 6, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+                ctx.fillStyle = o.c;
+                window.dotCache[cacheKey][idx].forEach(d => {
+                    let px = rightSideX + d.r * simScaleX; let py = yCenter + d.y;
+                    ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI*2); ctx.fill();
+                });
+            });
+
+            if (mousePosMulti.active && mousePosMulti.x >= 75 && mousePosMulti.x <= graphLimitX - 20) {
+                let r_hover = (mousePosMulti.x - 75) / scaleX;
+                ctx.beginPath(); ctx.moveTo(mousePosMulti.x, 45); ctx.lineTo(mousePosMulti.x, h - 45); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+                let sliceX = rightSideX + r_hover * simScaleX;
+                ctx.beginPath(); ctx.moveTo(sliceX, 90); ctx.lineTo(sliceX, h - 40); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+                od.forEach((o, idx) => {
+                    let density = Math.pow(getR(o.n, o.l, r_hover), 2); let yCenter = 120 + idx * Math.min(130, (h - 150) / od.length);
+                    ctx.beginPath(); ctx.arc(sliceX, yCenter, 5, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px Arial'; ctx.fillText(`밀도: ${density.toExponential(2)}`, sliceX + 10, yCenter - 10);
+                });
+            }
+        }
+
+        // --- 탭 5 (인덱스 4): 전자배치 원리 시뮬레이터 ---
+        function drawConfigSimulator(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center';
+            ctx.fillText("[ 3d 오비탈 상호작용 전자배치 ]", w/2, 40);
+            ctx.textAlign = 'left';
+
+            configBoxes = [];
+            let boxSize = 80; let gap = 15;
+            let totalWidth = 5 * boxSize + 4 * gap;
+            let startX = (w - totalWidth) / 2;
+            let startY = 80;
+
+            for(let i=0; i<5; i++) {
+                let bx = startX + i * (boxSize + gap);
+                configBoxes.push({x: bx, y: startY, w: boxSize, h: boxSize});
+                
+                ctx.fillStyle = '#222'; ctx.fillRect(bx, startY, boxSize, boxSize);
+                ctx.strokeStyle = '#4af2ff'; ctx.lineWidth = 2; ctx.strokeRect(bx, startY, boxSize, boxSize);
+
+                ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                if(configOrbitals[i] >= 1) { 
+                    ctx.strokeStyle = '#ffcc00';
+                    ctx.beginPath(); ctx.moveTo(bx + 30, startY + 60); ctx.lineTo(bx + 30, startY + 20);
+                    ctx.lineTo(bx + 20, startY + 30); ctx.stroke();
+                }
+                if(configOrbitals[i] === 2) { 
+                    ctx.strokeStyle = '#ff4747';
+                    ctx.beginPath(); ctx.moveTo(bx + 50, startY + 20); ctx.lineTo(bx + 50, startY + 60);
+                    ctx.lineTo(bx + 60, startY + 50); ctx.stroke();
+                }
+            }
+
+            let n_up = 0; let n_down = 0; let n_repul_pairs = 0;
+            for(let i=0; i<5; i++) {
+                if(configOrbitals[i] >= 1) n_up++;
+                if(configOrbitals[i] === 2) { n_down++; n_repul_pairs++; }
+            }
+            
+            let ex_up = (n_up * (n_up - 1)) / 2;
+            let ex_down = (n_down * (n_down - 1)) / 2;
+            let total_ex_pairs = ex_up + ex_down;
+
+            const Pi_e = -10; 
+            const Pi_c = 25;  
+
+            let energy_exchange = total_ex_pairs * Pi_e;
+            let energy_repulsion = n_repul_pairs * Pi_c;
+            let total_energy = energy_exchange + energy_repulsion;
+
+            let textY = startY + boxSize + 60;
+            let cx = w/2;
+            
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#fff'; ctx.font = '20px Arial';
+            ctx.fillText(`↑ 스핀 전자 수: ${n_up}개,  ↓ 스핀 전자 수: ${n_down}개`, cx, textY);
+            
+            textY += 40;
+            ctx.fillStyle = '#4af2ff'; ctx.font = 'bold 22px Arial';
+            ctx.fillText(`교환 가능한 전자 쌍 (Exchange Pairs) = ${total_ex_pairs}쌍`, cx, textY);
+            ctx.font = '18px Arial'; ctx.fillText(`▶ 교환 에너지(Πe) = ${total_ex_pairs} × (-10) = ${energy_exchange} (안정화)`, cx, textY + 25);
+
+            textY += 75;
+            ctx.fillStyle = '#ff4747'; ctx.font = 'bold 22px Arial';
+            ctx.fillText(`반발하는 전자 쌍 (Repulsion Pairs) = ${n_repul_pairs}쌍`, cx, textY);
+            ctx.font = '18px Arial'; ctx.fillText(`▶ 반발 에너지(Πc) = ${n_repul_pairs} × (+25) = +${energy_repulsion} (불안정화)`, cx, textY + 25);
+
+            textY += 70;
+            ctx.fillStyle = '#ffcc00'; ctx.font = 'bold 26px Arial';
+            ctx.fillText(`총 에너지 변화량 = ${total_energy > 0 ? '+'+total_energy : total_energy}`, cx, textY);
+            
+            let barCenter = cx; let barY = textY + 40; let maxBar = 250;
+            
+            ctx.beginPath(); ctx.moveTo(barCenter - maxBar - 20, barY); ctx.lineTo(barCenter + maxBar + 20, barY);
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(barCenter, barY - 20); ctx.lineTo(barCenter, barY + 20); ctx.stroke();
+            
+            if(energy_exchange < 0) {
+                let len = (Math.abs(energy_exchange) / 100) * maxBar; 
+                ctx.fillStyle = 'rgba(74, 242, 255, 0.8)'; ctx.fillRect(barCenter - len, barY - 15, len, 30);
+            }
+            if(energy_repulsion > 0) {
+                let len = (energy_repulsion / 100) * maxBar;
+                ctx.fillStyle = 'rgba(255, 71, 71, 0.8)'; ctx.fillRect(barCenter, barY - 15, len, 30);
+            }
+
+            let totalLen = (total_energy / 100) * maxBar;
+            ctx.beginPath(); ctx.arc(barCenter + totalLen, barY, 10, 0, Math.PI*2);
+            ctx.fillStyle = '#ffcc00'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+            
+            ctx.fillStyle = '#fff'; ctx.font = '16px Arial';
+            ctx.fillText("- (에너지 안정)", barCenter - maxBar/2, barY + 40);
+            ctx.fillText("+ (에너지 불안정)", barCenter + maxBar/2, barY + 40);
+            ctx.textAlign = 'left';
+        }
+
+        // --- 탭 6 (인덱스 5): Slater ---
+        function drawSlater(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            let elKey = slaterElSel.value; let el = slaterElements[elKey];
+            let targetIdx = parseInt(slaterTarSel.value);
+            if(isNaN(targetIdx) || !el.groups[targetIdx]) return;
+            
+            let targetGroup = el.groups[targetIdx];
+            let cx = w * 0.35; let cy = h / 2; let maxR = Math.min(w*0.3, h*0.45); let rStep = maxR / el.groups.length;
+
+            ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0,0,w,h);
+            ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI*2);
+            let radGrd = ctx.createRadialGradient(cx,cy,0, cx,cy,15);
+            radGrd.addColorStop(0, '#ff4747'); radGrd.addColorStop(1, '#8b0000'); ctx.fillStyle = radGrd; ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center'; ctx.fillText(`+${el.Z}`, cx, cy+6);
+
+            let S_total = 0; let mathLines = [];
+            mathLines.push(`[ 타겟 전자: ${targetGroup.name} (전자 1개 기준) ]`);
+            
+            let S_same = 0;
+            if(targetGroup.e - 1 > 0) {
+                let multiplier = targetGroup.name === '1s' ? 0.30 : 0.35; S_same = (targetGroup.e - 1) * multiplier; S_total += S_same;
+                mathLines.push(`• 같은 껍질 그룹 (${targetGroup.name}): ${targetGroup.e - 1}개 × ${multiplier} = ${S_same.toFixed(2)}`);
+            }
+
+            let S_n_minus_1 = 0; let S_n_minus_2 = 0; let S_lower_d_f = 0;
+            if(targetGroup.t === 's' || targetGroup.t === 'p') {
+                el.groups.forEach((g, i) => {
+                    if(i >= targetIdx) return;
+                    if(g.n === targetGroup.n - 1) { S_n_minus_1 += g.e * 0.85; mathLines.push(`• n-1 껍질 그룹 (${g.name}): ${g.e}개 × 0.85 = ${(g.e * 0.85).toFixed(2)}`); } 
+                    else if(g.n <= targetGroup.n - 2) { S_n_minus_2 += g.e * 1.00; mathLines.push(`• n-2 이하 껍질 (${g.name}): ${g.e}개 × 1.00 = ${(g.e * 1.00).toFixed(2)}`); }
+                });
+                S_total += S_n_minus_1 + S_n_minus_2;
+            } else if(targetGroup.t === 'd' || targetGroup.t === 'f') {
+                el.groups.forEach((g, i) => {
+                    if(i >= targetIdx) return; S_lower_d_f += g.e * 1.00; mathLines.push(`• 좌측(하위) 모든 전자 (${g.name}): ${g.e}개 × 1.00 = ${(g.e * 1.00).toFixed(2)}`);
+                });
+                S_total += S_lower_d_f;
+            }
+
+            let Zeff = el.Z - S_total;
+            mathLines.push(`-------------------------------------------------`);
+            mathLines.push(`가리움 상수 총합 (S) = ${S_total.toFixed(2)}`);
+            mathLines.push(`유효 핵전하 (Z_eff) = Z - S = ${el.Z} - ${S_total.toFixed(2)} = ${Zeff.toFixed(2)}`);
+
+            el.groups.forEach((g, i) => {
+                let r = rStep * (i + 1);
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+                ctx.strokeStyle = i === targetIdx ? '#ffcc00' : 'rgba(255,255,255,0.2)'; ctx.lineWidth = i === targetIdx ? 3 : 1; ctx.stroke();
+                ctx.fillStyle = i === targetIdx ? '#ffcc00' : '#aaa'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center'; ctx.fillText(g.name, cx, cy - r - 10);
+
+                for(let e=0; e<g.e; e++) {
+                    let angle = (e / g.e) * Math.PI * 2 - Math.PI/2; let ex = cx + Math.cos(angle) * r; let ey = cy + Math.sin(angle) * r;
+                    if(i === targetIdx && e === 0) {
+                        ctx.beginPath(); ctx.arc(ex, ey, 8, 0, Math.PI*2); ctx.fillStyle = '#ff4747'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth=2; ctx.stroke();
+                        ctx.fillText("Target", ex + 25, ey + 5);
+                        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.strokeStyle = 'rgba(255,71,71,0.5)'; ctx.lineWidth=3; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+                    } else {
+                        ctx.beginPath(); ctx.arc(ex, ey, 5, 0, Math.PI*2); ctx.fillStyle = i === targetIdx ? '#ffcc00' : '#4af2ff'; ctx.fill();
+                    }
+                }
+            });
+
+            let panelX = cx + maxR + 50; let panelY = 60;
+            ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(panelX - 20, panelY - 30, w - panelX - 20, h - 80);
+            ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(panelX - 20, panelY - 30, w - panelX - 20, h - 80);
+            ctx.textAlign = 'left';
+            mathLines.forEach((line, idx) => {
+                ctx.font = line.includes('Z_eff') ? 'bold 24px Arial' : '20px Arial';
+                ctx.fillStyle = line.includes('Target') || line.includes('타겟') ? '#ffcc00' : (line.includes('Z_eff') ? '#ff4747' : '#eee');
+                ctx.fillText(line, panelX, panelY + idx * 35);
+            });
+        }
+
+        // --- 탭 7 (인덱스 6) ---
+        const elements = [
+            {sym:'Li', z:3, per:2, zeff:1.28, radius:152, ie1:520, ie2:7298, ie3:11815}, {sym:'Be', z:4, per:2, zeff:1.91, radius:112, ie1:899, ie2:1757, ie3:14848},
+            {sym:'B',  z:5, per:2, zeff:2.42, radius:85,  ie1:801, ie2:2427, ie3:3660}, {sym:'C',  z:6, per:2, zeff:3.14, radius:77,  ie1:1086, ie2:2353, ie3:4620},
+            {sym:'N',  z:7, per:2, zeff:3.83, radius:75,  ie1:1402, ie2:2856, ie3:4578}, {sym:'O',  z:8, per:2, zeff:4.45, radius:73,  ie1:1314, ie2:3388, ie3:5300},
+            {sym:'F',  z:9, per:2, zeff:5.10, radius:71,  ie1:1681, ie2:3374, ie3:6050}, {sym:'Ne', z:10,per:2, zeff:5.76, radius:69,  ie1:2081, ie2:3952, ie3:6122},
+            {sym:'Na', z:11,per:3, zeff:2.20, radius:186, ie1:496, ie2:4562, ie3:6910}, {sym:'Mg', z:12,per:3, zeff:2.85, radius:160, ie1:738, ie2:1451, ie3:7733},
+            {sym:'Al', z:13,per:3, zeff:3.50, radius:143, ie1:578, ie2:1817, ie3:2745}, {sym:'Si', z:14,per:3, zeff:4.15, radius:118, ie1:786, ie2:1577, ie3:3232},
+            {sym:'P',  z:15,per:3, zeff:4.80, radius:110, ie1:1012, ie2:1907, ie3:2914}, {sym:'S',  z:16,per:3, zeff:5.45, radius:103, ie1:999,  ie2:2252, ie3:3357},
+            {sym:'Cl', z:17,per:3, zeff:6.10, radius:99,  ie1:1251, ie2:2298, ie3:3822}, {sym:'Ar', z:18,per:3, zeff:6.75, radius:97,  ie1:1521, ie2:2666, ie3:3931}
+        ];
+
+        function drawTrends(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            let opt = Array.from(trendRadios).find(r => r.checked).value;
+            let dMin = 0, dMax = 0, title = ""; let dataKeys = [];
+            document.getElementById('ieSubOptions').style.display = (opt === 'ie') ? 'flex' : 'none';
+
+            if(opt === 'zeff') { dMax = 7; title = "유효 핵전하 (Slater 기준)"; dataKeys.push({key: 'zeff', c: '#4af2ff'}); } 
+            else if (opt === 'radius') { dMin = 50; dMax = 200; title = "원자 반지름 (pm)"; dataKeys.push({key: 'radius', c: '#4af2ff'}); } 
+            else if (opt === 'ie') {
+                title = "이온화 에너지 변화 (kJ/mol)";
+                let showIE1 = chkIE1.checked, showIE2 = chkIE2.checked, showIE3 = chkIE3.checked;
+                if(showIE3) dMax = 16000; else if(showIE2) dMax = 8000; else dMax = 2500;
+                if(showIE3) dataKeys.push({key: 'ie3', c: '#ff4747', label: 'IE₃'});
+                if(showIE2) dataKeys.push({key: 'ie2', c: '#ffcc00', label: 'IE₂'});
+                if(showIE1) dataKeys.push({key: 'ie1', c: '#4af2ff', label: 'IE₁'});
+                if(dataKeys.length === 0) { dMax = 2500; dataKeys.push({key: 'ie1', c: '#4af2ff', label: 'IE₁'}); } 
+            }
+
+            drawAxes(ctx, w, h, "", title, "원자 번호 (Z)");
+            const scaleX = (w - 110) / (elements.length - 1); const scaleY = (h - 90) / (dMax - dMin);
+
+            dataKeys.forEach((dKey, idx) => {
+                ctx.beginPath(); ctx.strokeStyle = dKey.c; ctx.lineWidth = 4;
+                elements.forEach((e, i) => { let x = 75 + i * scaleX; let y = (h - 45) - (e[dKey.key] - dMin) * scaleY; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+                ctx.stroke();
+                elements.forEach((e, i) => {
+                    let val = e[dKey.key]; let x = 75 + i * scaleX; let y = (h - 45) - (val - dMin) * scaleY;
+                    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI*2); ctx.fillStyle = dKey.c; ctx.fill();
+                    if(idx === 0) { ctx.fillStyle = '#fff'; ctx.font = 'bold 18px Arial'; ctx.fillText(e.sym, x - 10, h - 25); }
+                    if(opt === 'ie' && dKey.key === 'ie1' && ['Be','B','N','O','Mg','Al','P','S'].includes(e.sym)) { ctx.fillStyle = '#ff4747'; ctx.font = 'bold 20px Arial'; } 
+                    else { ctx.fillStyle = '#aaa'; ctx.font = '16px Arial'; }
+                    if(opt !== 'ie' || elements.length <= 16) ctx.fillText(val, x - 15, y - 15);
+                });
+            });
+
+            let info = document.getElementById('trendInfo');
+            if(opt === 'zeff') info.innerHTML = "같은 주기에서 원자 번호가 증가할수록 차폐 효과의 증가폭보다 실제 핵전하의 증가폭이 더 커서 <b>유효 핵전하가 증가</b>합니다.";
+            else if (opt === 'radius') info.innerHTML = "Z<sub>eff</sub>가 증가하여 원자핵이 전자구름을 더 강하게 끌어당기므로, <b>원자 반지름</b>은 오른쪽으로 갈수록 작아집니다.";
+            else info.innerHTML = `체크박스를 눌러 제2, 제3 이온화 에너지를 중첩해 보세요.<br><br><strong style='color:#ffcc00'>[핵심 개념: 이온화 에너지 예외 구간의 원리]</strong><br>• <b>Be &rarr; B</b>: B의 2p 전자는 2s 전자들에 의해 강한 <span class='highlight-yellow'>가려막기 효과(Shielding Effect)</span>를 받아 에너지가 높아져 떼어내기 쉽습니다.<br>• <b>N &rarr; O</b>: O는 하나의 2p 오비탈에 전자가 2개 들어가 쌍을 이루어 <span class='highlight-red'>전자 간 반발력(Electron-Electron Repulsion)</span>이 증가하므로 떼어내기 쉽습니다.`;
+        }
+
+        // --- 탭 8 (인덱스 7) ---
+        const isoData = [ {sym:'O', z:8, q:'2-', r_ion:140, r_atom:73}, {sym:'F', z:9, q:'-',  r_ion:133, r_atom:71}, {sym:'Ne',z:10,q:'',   r_ion:69,  r_atom:69}, {sym:'Na',z:11,q:'+',  r_ion:102, r_atom:186}, {sym:'Mg',z:12,q:'2+', r_ion:72,  r_atom:160} ];
+        function drawIons(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h); drawAxes(ctx, w, h, "", "반지름 크기 (pm)", "핵전하(원자 번호, Z)");
+            const minZ = 8, maxZ = 12, minR = 50, maxR = 200; const scaleX = (w - 120) / (maxZ - minZ); const scaleY = (h - 90) / (maxR - minR);
+
+            ctx.beginPath(); ctx.strokeStyle = '#4af2ff'; ctx.lineWidth = 4; ctx.setLineDash([10,8]);
+            isoData.forEach((d, i) => { let x = 75 + (d.z - minZ) * scaleX; let y = (h - 45) - (d.r_atom - minR) * scaleY; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }); ctx.stroke(); ctx.setLineDash([]);
+
+            ctx.beginPath(); ctx.strokeStyle = '#ff4747'; ctx.lineWidth = 5;
+            isoData.forEach((d, i) => { let x = 75 + (d.z - minZ) * scaleX; let y = (h - 45) - (d.r_ion - minR) * scaleY; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }); ctx.stroke();
+
+            isoData.forEach(d => {
+                let x = 75 + (d.z - minZ) * scaleX; let yA = (h - 45) - (d.r_atom - minR) * scaleY; let yI = (h - 45) - (d.r_ion - minR) * scaleY;
+                ctx.beginPath(); ctx.arc(x, yA, 8, 0, Math.PI*2); ctx.fillStyle = '#4af2ff'; ctx.fill(); ctx.fillStyle = '#aaa'; ctx.font = '18px Arial'; ctx.fillText(`${d.r_atom}`, x-15, yA-15);
+                ctx.beginPath(); ctx.arc(x, yI, 10, 0, Math.PI*2); ctx.fillStyle = '#ff4747'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 20px Arial'; ctx.fillText(`${d.r_ion}`, x-15, yI+30);
+                ctx.fillStyle = '#fff'; ctx.font = '18px Arial'; ctx.fillText(`Z=${d.z}`, x-15, h-25); ctx.font = 'bold 22px Arial'; ctx.fillText(d.sym + d.q, x-10, h-2);
+            });
+            ctx.fillStyle = '#4af2ff'; ctx.font = 'bold 22px Arial'; ctx.fillText("--- 중성 원자 반지름", w/2 - 100, 40); ctx.fillStyle = '#ff4747'; ctx.fillText("━ 등전자 이온 반지름", w/2 - 100, 75);
+        }
+
+        function animate(timestamp) {
+            time += 0.03;
+            if(canvases[currentTab] && canvases[currentTab].width > 0) {
+                const w = canvases[currentTab].width / window.devicePixelRatio; const h = canvases[currentTab].height / window.devicePixelRatio;
+                if (currentTab === 0) drawCoord3D(ctxs[0], w, h);
+                else if (currentTab === 1) drawQuantumShapes(ctxs[1], w, h);
+                else if (currentTab === 2) draw1sGraph(ctxs[2], w, h);
+                else if (currentTab === 3) drawMultiGraph(ctxs[3], w, h);
+                else if (currentTab === 4) drawConfigSimulator(ctxs[4], w, h);
+                else if (currentTab === 5) drawSlater(ctxs[5], w, h);
+                else if (currentTab === 6) drawTrends(ctxs[6], w, h);
+                else if (currentTab === 7) drawIons(ctxs[7], w, h);
+            }
+            requestAnimationFrame(animate);
+        }
+
+        Array.from(multiRadios).forEach(r => r.addEventListener('change', () => {}));
+        Array.from(trendRadios).forEach(r => r.addEventListener('change', () => {}));
+        orbitalSelectSingle.addEventListener('change', () => {});
+        compareSelect.addEventListener('change', () => {});
+        chkIE1.addEventListener('change', () => {});
+        chkIE2.addEventListener('change', () => {});
+        chkIE3.addEventListener('change', () => {});
+
+        setTab(0); resizeCanvas(0); requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
